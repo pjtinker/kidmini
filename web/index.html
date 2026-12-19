@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#2b2350">
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <link rel="stylesheet" href="/static/style.css">
+  <title>KidPrint</title>
+</head>
+<body>
+  <header class="top">
+    <button id="who" class="who" hidden></button>
+    <div id="logo" class="logo" title="Hold for grown-ups">🖨️</div>
+    <div id="pill" class="pill">…</div>
+    <button id="mute" class="icon-btn" aria-label="sound">🔊</button>
+  </header>
+
+  <!-- 1. who's printing -->
+  <main id="screen-kids" class="screen">
+    <h1 class="big-q">Who's printing?</h1>
+    <div id="kids" class="kids"></div>
+  </main>
+
+  <!-- 2. the shelf -->
+  <main id="screen-shelf" class="screen" hidden>
+    <div id="shelf" class="shelf"></div>
+  </main>
+
+  <!-- 3. confirm -->
+  <main id="screen-confirm" class="screen confirm" hidden>
+    <div class="confirm-card">
+      <img id="confirm-img" alt="">
+      <div id="confirm-title" class="confirm-title"></div>
+      <div id="confirm-time" class="confirm-time"></div>
+    </div>
+    <div class="confirm-actions">
+      <button id="btn-back" class="btn btn-grey">↩︎</button>
+      <button id="btn-go" class="btn btn-go">Print it! ✨</button>
+    </div>
+  </main>
+
+  <!-- 4. printer status takeover (anything other than READY) -->
+  <section id="overlay" class="overlay" hidden>
+    <div id="ov-emoji" class="ov-emoji"></div>
+    <div id="ov-title" class="ov-title"></div>
+    <div id="ov-sub" class="ov-sub"></div>
+
+    <div id="ov-progress" class="progress" hidden>
+      <div class="reveal">
+        <img id="ov-thumb-dim" class="dim" alt="">
+        <div id="ov-reveal" class="reveal-mask"><img id="ov-thumb" alt=""></div>
+      </div>
+      <div class="bar"><div id="ov-bar"></div></div>
+      <div id="ov-time" class="ov-time"></div>
+    </div>
+
+    <img id="ov-cam" class="cam" alt="camera" hidden>
+    <div id="ov-actions" class="ov-actions"></div>
+  </section>
+
+  <div id="toast" class="toast" hidden></div>
+  <canvas id="confetti"></canvas>
+  <script src="/static/app.js"></script>
+</body>
+</html>

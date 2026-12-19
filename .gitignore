@@ -1,0 +1,7 @@
+__pycache__/
+.venv/
+.pytest_cache/
+config.yaml
+data/
+dev/data/
+dev/camera/current.png

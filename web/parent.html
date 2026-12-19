@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KidPrint · Grown-ups</title>
+  <style>
+    :root { --ink:#2b2350; --line:#e4dfd3; --go:#1f8f5c; --bad:#c0392b; font-family: ui-rounded, "Nunito", system-ui, sans-serif; }
+    body { margin:0; background:#fbf8f2; color:var(--ink); }
+    header { display:flex; align-items:center; gap:12px; padding:14px 20px; border-bottom:1px solid var(--line); background:#fff; }
+    header h1 { font-size:20px; margin:0; } header a { margin-left:auto; color:inherit; }
+    main { padding:20px; display:grid; gap:20px; grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr); max-width:1200px; margin:auto; }
+    @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+    section { background:#fff; border:1px solid var(--line); border-radius:16px; padding:16px; }
+    h2 { font-size:16px; margin:0 0 10px; text-transform:uppercase; letter-spacing:.06em; opacity:.7; }
+    .camwrap { position:relative; }
+    .camwrap img { width:100%; display:block; border-radius:10px; background:#222; }
+    .camwrap svg { position:absolute; inset:0; width:100%; height:100%; }
+    button { font:inherit; padding:10px 14px; border-radius:10px; border:1px solid var(--line); background:#f6f3ec; cursor:pointer; margin:3px 4px 3px 0; }
+    button.primary { background:var(--ink); color:#fff; border-color:var(--ink); }
+    button.danger { color:var(--bad); }
+    .kv { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; font-size:15px; }
+    .kv b { font-weight:700; }
+    .hint { font-size:14px; opacity:.7; margin:6px 0; }
+    #pin { display:flex; gap:8px; align-items:center; justify-content:center; height:70vh; }
+    #pin input { font-size:28px; width:160px; padding:10px; text-align:center; letter-spacing:8px; border-radius:12px; border:1px solid var(--line); }
+    table { width:100%; border-collapse:collapse; font-size:14px; } td { padding:4px 6px; border-top:1px solid var(--line); }
+    [hidden] { display:none !important; }
+    .ok { color:var(--go); font-weight:700 } .bad { color:var(--bad); font-weight:700 }
+  </style>
+</head>
+<body>
+  <header><h1>🖨️ KidPrint · grown-ups</h1><a href="/">← back to kids</a></header>
+  <div id="pin"><input id="pin-in" type="password" inputmode="numeric" placeholder="PIN" autofocus><button class="primary" id="pin-go">Unlock</button></div>
+  <main id="main" hidden>
+    <section>
+      <h2>Camera</h2>
+      <div class="camwrap" id="camwrap"><img id="cam" alt=""><svg id="roi" viewBox="0 0 1 1" preserveAspectRatio="none"></svg></div>
+      <p class="hint" id="roi-hint">Green outline = the area checked for leftover parts. Circles mark anything detected.</p>
+      <button id="roi-edit">Set bed area (tap 4 corners)</button>
+      <button id="roi-save" class="primary" hidden>Save bed area</button>
+      <button id="calibrate" class="primary">Calibrate empty bed</button>
+      <p class="hint">Calibrate only with the bed parked (run "Park bed" first) and the plate completely empty. Recalibrate if you move the camera or the lighting changes a lot.</p>
+    </section>
+    <section>
+      <h2>Status</h2>
+      <div class="kv" id="status"></div>
+      <h2 style="margin-top:16px">Controls</h2>
+      <button id="park">Park bed</button>
+      <button id="override">Bed is clear (override once)</button>
+      <button id="pause">Pause</button><button id="resume">Resume</button>
+      <button id="stop" class="danger">Stop print</button>
+      <button id="rescan">Rescan library</button>
+      <h2 style="margin-top:16px">Recent prints</h2>
+      <table id="hist"></table>
+    </section>
+  </main>
+<script>
+const $ = (id) => document.getElementById(id);
+let PIN = sessionStorage.getItem("kp-pin") || "", ROI = [], editing = false, draft = [];
+async function call(path, body) {
+  const r = await fetch(path, { method: body === undefined ? "GET" : "POST", headers: { "X-Parent-Pin": PIN, "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.detail || d.error || r.statusText);
+  return d;
+}
+async function unlock() {
+  PIN = $("pin-in").value || PIN;
+  try {
+    const d = await call("/api/parent/ping"); sessionStorage.setItem("kp-pin", PIN);
+    $("pin").hidden = true; $("main").hidden = false; ROI = d.roi; drawRoi(); hist(d.history); loop();
+  } catch { $("pin-in").value = ""; $("pin-in").placeholder = "wrong PIN"; }
+}
+$("pin-go").onclick = unlock; $("pin-in").onkeydown = (e) => e.key === "Enter" && unlock();
+if (PIN) unlock();
+
+function drawRoi() {
+  const s = $("roi"); s.innerHTML = "";
+  if (!editing) return; // the server draws the saved outline into the camera image
+  const pts = draft;
+  if (pts.length) {
+    const poly = document.createElementNS("http://www.w3.org/2000/svg", editing ? "polyline" : "polygon");
+    poly.setAttribute("points", pts.map((p) => p.join(",")).join(" "));
+    poly.setAttribute("fill", "rgba(46,194,126,.12)"); poly.setAttribute("stroke", editing ? "#ffc93c" : "#2ec27e");
+    poly.setAttribute("stroke-width", "0.006"); s.appendChild(poly);
+  }
+  for (const [x, y] of pts) {
+    const c = document.createElementNS("http://www.w3.org/2000/svg", "ellipse");
+    Object.entries({ cx: x, cy: y, rx: 0.01, ry: 0.016, fill: "#ffc93c" }).forEach(([k, v]) => c.setAttribute(k, v)); s.appendChild(c);
+  }
+}
+$("roi-edit").onclick = () => { editing = true; draft = []; $("roi-hint").textContent = "Tap the 4 corners of the print sheet, in order."; drawRoi(); };
+$("camwrap").onclick = (e) => {
+  if (!editing || draft.length >= 8) return;
+  const r = $("camwrap").getBoundingClientRect();
+  draft.push([+((e.clientX - r.left) / r.width).toFixed(4), +((e.clientY - r.top) / r.height).toFixed(4)]);
+  $("roi-save").hidden = draft.length < 3; drawRoi();
+};
+$("roi-save").onclick = async () => { const d = await call("/api/parent/roi", { roi: draft }); ROI = d.roi; editing = false; $("roi-save").hidden = true; $("roi-hint").textContent = "Saved. Now calibrate the empty bed."; drawRoi(); };
+
+const act = (id, path, body = {}, confirmMsg) => ($(id).onclick = async () => {
+  if (confirmMsg && !confirm(confirmMsg)) return;
+  $(id).disabled = true;
+  try { await call(path, body); } catch (e) { alert(e.message); } finally { $(id).disabled = false; refresh(); }
+});
+act("calibrate", "/api/parent/calibrate", {}, "Is the bed parked and the plate completely empty?");
+act("park", "/api/parent/park", {}, "Home and park the printer now? (it will move)");
+act("override", "/api/parent/override", { on: true });
+act("pause", "/api/parent/job/pause"); act("resume", "/api/parent/job/resume");
+act("stop", "/api/parent/job/stop", {}, "Stop the current print?");
+act("rescan", "/api/parent/rescan");
+
+function hist(rows) {
+  $("hist").innerHTML = rows.map((h) => `<tr><td>${h.time.replace("T", " ").slice(5, 16)}</td><td>${h.kid_id ?? ""}</td><td>${h.title ?? ""}</td><td class="${h.outcome === "FINISHED" ? "ok" : "bad"}">${h.outcome}</td></tr>`).join("") || "<tr><td>No prints yet</td></tr>";
+}
+async function refresh() {
+  const st = await (await fetch("/api/state")).json();
+  const b = st.bed || {};
+  const rows = [
+    ["KidPrint", `${st.state}${st.reason ? " — " + st.reason : ""}`],
+    ["Printer", `${st.printer.state}${st.printer.temp_nozzle != null ? ` · nozzle ${Math.round(st.printer.temp_nozzle)}° · bed ${Math.round(st.printer.temp_bed)}°` : ""}`],
+    ["Job", st.job ? `${st.job.title} · ${Math.round(st.job.progress)}%` : "—"],
+    ["Bed check", b.clear === true ? `<span class="ok">clear</span>` : b.clear === false ? `<span class="bad">${b.reason}</span>` : (b.reason || "—")],
+    ["Detail", b.method ? `${b.method} · largest change ${(100 * (b.score || 0)).toFixed(2)}% of bed${b.motion ? " · motion" : ""}` : "—"],
+    ["Calibrated", st.calibrated ? "yes" : `<span class="bad">no</span>`],
+  ];
+  $("status").innerHTML = rows.map(([k, v]) => `<b>${k}</b><span>${v}</span>`).join("");
+  try { hist((await call("/api/parent/ping")).history); } catch {}
+}
+function loop() {
+  const img = new Image();
+  img.onload = () => { $("cam").src = img.src; setTimeout(loop, 1500); };
+  img.onerror = () => setTimeout(loop, 4000);
+  img.src = `/api/camera.jpg?overlay=1&t=${Date.now()}`;
+  if (!loop.n || ++loop.n % 2 === 0) refresh(); loop.n = loop.n || 1;
+}
+</script>
+</body>
+</html>

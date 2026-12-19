@@ -1,0 +1,17 @@
+# Runs with no hardware: mock printer + fake camera frames (see README "Try it without the printer").
+printer:
+  host: http://127.0.0.1:8099
+  password: mockpass
+camera:
+  kind: folder
+  folder: dev/camera
+bed:
+  mode: diff
+  consecutive_clear: 2
+kids:
+  - {id: big, name: Ava, avatar: "🦖", daily_limit: 3}
+  - {id: little, name: Leo, avatar: "🚀", daily_limit: 2}
+library_dir: library
+data_dir: dev/data
+parent_pin: "1234"
+poll_interval_s: 1

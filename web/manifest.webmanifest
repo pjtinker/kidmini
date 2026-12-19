@@ -1,0 +1,10 @@
+{
+  "name": "KidPrint",
+  "short_name": "KidPrint",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#fff8ec",
+  "theme_color": "#2b2350",
+  "icons": [{ "src": "/static/icon.png", "sizes": "512x512", "type": "image/png" }]
+}
