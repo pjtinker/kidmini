@@ -71,7 +71,7 @@ async function unlock() {
     $("pin").hidden = true; $("main").hidden = false; ROI = d.roi; drawRoi(); hist(d.history); loop();
   } catch { $("pin-in").value = ""; $("pin-in").placeholder = "wrong PIN"; }
 }
-$("pin-go").onclick = unlock; $("pin-in").onkeydown = (e) => e.key === "Enter" && unlock();
+$("pin-go").onclick = unlock; $("pin-in").onkeydown = (e) => { if (e.key === "Enter") unlock(); };
 if (PIN) unlock();
 
 function drawRoi() {

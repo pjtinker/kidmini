@@ -9,8 +9,8 @@ bed:
   mode: diff
   consecutive_clear: 2
 kids:
-  - {id: big, name: Ava, avatar: "🦖", daily_limit: 3}
-  - {id: little, name: Leo, avatar: "🚀", daily_limit: 2}
+  - {id: big, name: Hazel, avatar: "🦖", daily_limit: 3}
+  - {id: little, name: Dexter, avatar: "🚀", daily_limit: 2}
 library_dir: library
 data_dir: dev/data
 parent_pin: "1234"
