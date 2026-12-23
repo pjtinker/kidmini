@@ -196,3 +196,44 @@ def test_qoi_thumbnail_becomes_png():
     assert (w, h) == (48, 24) and raw == img.tobytes()
     t = pick_thumbnail([Thumbnail(16, 16, "image/png", b"x"), Thumbnail(48, 24, "image/qoi", data)])
     assert t.mime == "image/png" and t.width == 48
+
+
+# ----------------------------------------------------------------- rpicam camera
+def _fake_rpicam(tmp_path, body: str) -> str:
+    script = tmp_path / "fake-rpicam-vid"
+    script.write_text(f"#!{sys.executable}\nimport sys, time\n{body}\n")
+    script.chmod(0o755)
+    return str(script)
+
+
+def test_rpicam_camera_streams_frames(tmp_path):
+    from kidprint.camera import RpicamCamera
+    from kidprint.config import CameraConfig
+
+    ok, jpg = cv2.imencode(".jpg", img("empty"))
+    (tmp_path / "frame.jpg").write_bytes(jpg.tobytes())
+    binary = _fake_rpicam(
+        tmp_path,
+        f"f = open({str(tmp_path / 'frame.jpg')!r}, 'rb').read()\n"
+        "while True:\n"
+        "    for part in (f[:1000], f[1000:]):  # frames arrive split across reads\n"
+        "        sys.stdout.buffer.write(part); sys.stdout.buffer.flush(); time.sleep(0.02)",
+    )
+    cam = RpicamCamera(CameraConfig(kind="rpicam", rpicam_args=None), binary=binary)
+    try:
+        for _ in range(2):
+            frame = asyncio.run(cam.snapshot())
+            assert frame.shape == img("empty").shape
+    finally:
+        cam.close()
+    assert cam.proc.poll() is not None
+
+
+def test_rpicam_camera_reports_failure(tmp_path):
+    from kidprint.camera import RpicamCamera
+    from kidprint.config import CameraConfig
+
+    binary = _fake_rpicam(tmp_path, "print('ERROR: *** no cameras available ***', file=sys.stderr); sys.exit(255)")
+    cam = RpicamCamera(CameraConfig(kind="rpicam"), binary=binary)
+    with pytest.raises(RuntimeError, match="no cameras available"):
+        asyncio.run(cam.snapshot())

@@ -1,16 +1,21 @@
 # Copy to config.yaml and edit. Paths are relative to this file.
 
 printer:
-  # PrusaLink address shown on the MINI: Settings > Network > PrusaLink
-  host: http://192.168.1.50
+  # PrusaLink address of the MINI. 10.42.0.50 = cabled straight to the Pi (README step 1);
+  # otherwise use the IP shown on the MINI under Settings > Network.
+  host: http://10.42.0.50
   username: maker
   password: "change-me"          # or set PRUSALINK_PASSWORD in the environment
   storage: usb
   park_file: tools/park.gcode
 
 camera:
-  kind: opencv                   # opencv | http | folder
-  device: 0                      # /dev/video0 (USB webcam or Pi camera via libcamera v4l2)
+  kind: rpicam                   # rpicam | opencv | http | folder
+  # rpicam = Pi ribbon camera (Camera Module 3). Fixed focus keeps the bed check stable;
+  # tune --lens-position (dioptres = 1 / distance in metres) until the bed is sharp.
+  rpicam_args: "--autofocus-mode manual --lens-position 3"
+  # kind: opencv
+  # device: 0                    # USB webcam: /dev/video0
   # kind: http
   # url: http://192.168.1.60/capture   # e.g. ESP32-CAM snapshot URL
   width: 1280

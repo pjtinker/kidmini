@@ -22,14 +22,16 @@ class PrinterConfig:
 
 @dataclass
 class CameraConfig:
-    # "opencv" (USB webcam / Pi camera via v4l2), "http" (snapshot URL, e.g.
-    # ESP32-CAM or a Pi running a snapshot server), or "folder" (dev/testing).
+    # "opencv" (USB webcam via v4l2), "rpicam" (Pi ribbon camera such as the
+    # Camera Module 3, via rpicam-vid), "http" (snapshot URL, e.g. ESP32-CAM),
+    # or "folder" (dev/testing).
     kind: str = "folder"
     device: int | str = 0
     url: str = ""
     folder: str = "dev/camera"
     width: int = 1280
     height: int = 720
+    rpicam_args: str = ""  # extra rpicam-vid options, e.g. "--autofocus-mode manual --lens-position 3"
 
 
 @dataclass

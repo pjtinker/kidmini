@@ -3,9 +3,9 @@
 KidPrint is a kid-proof print launcher for an **Original Prusa MINI/MINI+**. An Android tablet shows big picture buttons. A small server (a Raspberry Pi is ideal) talks to the printer through PrusaLink and uses a camera to make sure the plate is empty before anything starts.
 
 ```
- Android tablet  ──http──►  KidPrint server (Pi)  ──PrusaLink API──►  Prusa MINI
- (kiosk browser)            │  library/ (pre-sliced)
-                            └─ camera ◄── USB webcam / Pi cam pointed at the bed
+ Android tablet  ──Wi-Fi──►  KidPrint server (Pi)  ──Ethernet cable──►  Prusa MINI
+ (kiosk browser)             │  library/ (pre-sliced)   (PrusaLink API)
+                             └─ camera ◄── USB webcam / Pi cam pointed at the bed
 ```
 
 **Kid flow:** *Who's printing?* → pick a picture → **Print it!** → the picture "prints" from the bottom up while the real one does → 🎉 *Dino is ready! Go get it!* → kid takes it off → camera sees an empty plate → ready for the next one.
@@ -34,12 +34,40 @@ Even so, the MINI is open-frame with a hot nozzle. Put it somewhere small hands 
 | Camera | A Pi Camera Module 3 (wide) or any UVC USB webcam. An `http` snapshot camera such as an ESP32-CAM also works. |
 | Fixed camera mount | Mount it in front of and above the printer so it looks down at the whole print sheet. It must **not** move with the bed. |
 | Light | A small LED strip or desk lamp aimed at the bed, **always on**. Steady lighting is the single biggest factor in detection reliability. |
-| MINI network | Use the Ethernet port on the back, or add the ESP-01S Wi-Fi module (2.4 GHz only). Firmware **5.1+** is needed for the v1 API. |
+| MINI network | A short Ethernet patch cable from the MINI straight to the Pi (see setup step 1). The Pi joins your home Wi-Fi. Firmware **5.1+** is needed for the v1 API. |
 
 ## Setup
 
-### 1. Put the printer on the network
-Plug in Ethernet (simplest), or follow Prusa's *"Installing Wi-Fi and PrusaLink (MINI/+)"* guide. On the printer, open **Settings → Network → PrusaLink** and note the **IP address** and **password**. The username is always `maker`. Give the printer a DHCP reservation so its IP doesn't change.
+### 1. Connect the printer to the Pi
+Only the Pi talks to the MINI, so the printer doesn't need to be on your home network. Run a short Ethernet cable from the MINI straight to the Pi, and put the Pi on your home Wi-Fi. The tablet reaches the Pi over Wi-Fi, and no cable needs to run to your router. (If the MINI and Pi are both already on your home network, that works too. Skip to the last step below and use the IP address shown on the printer.)
+
+1. Install **Raspberry Pi OS (64-bit)** and connect the Pi to your Wi-Fi. Raspberry Pi Imager can set this up. Then turn off Wi-Fi power saving so the tablet stays responsive:
+   ```bash
+   nmcli con show                     # find the Wi-Fi connection name (Imager calls it "preconfigured")
+   sudo nmcli con modify preconfigured 802-11-wireless.powersave 2
+   ```
+2. Make the Pi's Ethernet port hand out an address to the printer. The Pi takes `10.42.0.1` on that cable and shares its internet connection with the printer:
+   ```bash
+   sudo nmcli con add type ethernet ifname eth0 con-name printer-link \
+     ipv4.method shared connection.autoconnect-priority 100
+   sudo nmcli con up printer-link
+   ```
+   If this complains about `dnsmasq`, run `sudo apt install dnsmasq-base` and try again.
+3. Connect the MINI's Ethernet port to the Pi with an ordinary patch cable, then restart the printer. Under **Settings → Network**, the printer should show a `10.42.0.x` address.
+4. Pin the printer to a fixed address so `config.yaml` never needs changing. The lease file shows the printer's MAC address next to its IP:
+   ```bash
+   cat /var/lib/NetworkManager/dnsmasq-eth0.leases
+   echo "dhcp-host=<MINI MAC>,10.42.0.50" | sudo tee /etc/NetworkManager/dnsmasq-shared.d/kidprint-printer.conf
+   sudo nmcli con down printer-link && sudo nmcli con up printer-link
+   ```
+   Restart the printer again. It should now show `10.42.0.50`.
+5. On the printer, open **Settings → Network → PrusaLink** and note the **password**. The username is always `maker`. Check from the Pi that it answers:
+   ```bash
+   curl --digest -u maker:<password> http://10.42.0.50/api/v1/status
+   ```
+   This should return JSON with the printer state. If you get a 401 error, the password is wrong.
+
+Because the printer is only reachable through the Pi, add files by copying them into the Pi's `library/` folder, not by uploading from PrusaSlicer.
 
 ### 2. Make the bed always end in the same place
 The MINI is a bed-slinger: the bed moves front to back. To compare camera frames with a reference, the bed has to be **in the same spot every time the camera checks it**. KidPrint guarantees this two ways:
@@ -78,9 +106,16 @@ pip install -r requirements.txt
 cp config.example.yaml config.yaml    # edit printer host/password, kids, PIN
 KIDPRINT_CONFIG=config.yaml uvicorn kidprint.app:app --host 0.0.0.0 --port 8000
 ```
-To run it at boot, copy `tools/kidprint.service` into `/etc/systemd/system/`, then run `sudo systemctl enable --now kidprint`.
+In `config.yaml`, set `printer.host: http://10.42.0.50`.
 
-On a Pi with the CSI camera, `camera.kind: opencv` works when libcamera's V4L2 compatibility layer is available. Otherwise, any MJPEG or snapshot server (for example `go2rtc` or `mediamtx`) plus `camera.kind: http` works.
+To run it at boot, install `tools/kidprint.service`. It assumes a user named `pi`, so this command swaps in your own username and home folder:
+```bash
+sed -e "s/^User=pi/User=$USER/" -e "s#/home/pi#$HOME#g" tools/kidprint.service \
+  | sudo tee /etc/systemd/system/kidprint.service
+sudo systemctl daemon-reload && sudo systemctl enable --now kidprint
+```
+
+For a Pi ribbon camera such as the **Camera Module 3**, set `camera.kind: rpicam`. KidPrint runs `rpicam-vid` (part of Raspberry Pi OS, including Lite) in the background and uses its newest frame. Only one program can use the camera at a time, so stop KidPrint before testing with `rpicam-still`. Use `camera.rpicam_args` to fix the focus (for example `--autofocus-mode manual --lens-position 3`), because autofocus hunting can look like change on the bed. For a USB webcam, use `camera.kind: opencv`. Any MJPEG or snapshot server works with `camera.kind: http`.
 
 ### 5. Calibrate the camera
 Open `http://<pi>:8000/parent` and enter the PIN, then:
@@ -140,7 +175,7 @@ kidprint/
   controller.py   state machine + background loop
   prusalink.py    PrusaLink v1 client (digest auth)
   bedcheck.py     empty-bed detector (+ optional vision-model check)
-  camera.py       opencv / http / folder cameras
+  camera.py       rpicam / opencv / http / folder cameras
   library.py      library scan, bgcode/gcode thumbnail + time parsing, QOI decoding
   monitor.py      optional Obico failure detection
   mockprinter.py  fake PrusaLink for development
