@@ -11,9 +11,10 @@ printer:
 
 camera:
   kind: rpicam                   # rpicam | opencv | http | folder
-  # rpicam = Pi ribbon camera (Camera Module 3). Fixed focus keeps the bed check stable;
-  # tune --lens-position (dioptres = 1 / distance in metres) until the bed is sharp.
-  rpicam_args: "--autofocus-mode manual --lens-position 3"
+  # rpicam = Pi ribbon camera (Camera Module 3). --mode 2304:1296 uses the whole sensor; without it
+  # 1280x720 is cropped to the middle two thirds. Fixed focus keeps the bed check stable; tune
+  # --lens-position (1 / distance in metres) until the bed is sharp. 4.3 suits hardware/kidprint_stand.scad.
+  rpicam_args: "--mode 2304:1296 --autofocus-mode manual --lens-position 4.3"
   # kind: opencv
   # device: 0                    # USB webcam: /dev/video0
   # kind: http

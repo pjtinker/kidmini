@@ -32,9 +32,16 @@ Even so, the MINI is open-frame with a hot nozzle. Put it somewhere small hands 
 |---|---|
 | Raspberry Pi 4/5 (or any always-on Linux box) | Runs the server. |
 | Camera | A Pi Camera Module 3 (wide) or any UVC USB webcam. An `http` snapshot camera such as an ESP32-CAM also works. |
-| Fixed camera mount | Mount it in front of and above the printer so it looks down at the whole print sheet. It must **not** move with the bed. |
+| Fixed camera mount | Mount it in front of and above the printer so it looks down at the whole print sheet. It must **not** move with the bed. A printable stand for the Pi 5, Camera Module 3 and an LED strip is in `hardware/` (see below). |
 | Light | A small LED strip or desk lamp aimed at the bed, **always on**. Steady lighting is the single biggest factor in detection reliability. |
 | MINI network | A short Ethernet patch cable from the MINI straight to the Pi (see setup step 1). The Pi joins your home Wi-Fi. Firmware **5.1+** is needed for the v1 API. |
+
+### Printable stand
+![KidPrint stand](docs/stand.png)
+
+`hardware/kidprint_stand.scad` is a freestanding case and camera stand for the **right-hand side** of the MINI: Pi 5 in the upright, Camera Module 3 (standard lens, 200 mm ribbon) and a 10 mm LED strip in the tilting head, cables and ballast in the base. The six parts in `hardware/stl/` are already oriented for printing, need no supports and fit the MINI. You need 14 M3x10 screws, 2 M3x12 screws and 6 M3 nuts. Put 1 kg or so of ballast in the base.
+
+Stand it about 50 mm to the right of the print sheet, centred on the **parked** bed, and check by hand that the printer's arm and the bed clear it over their full travel.
 
 ## Setup
 
@@ -115,7 +122,7 @@ sed -e "s/^User=pi/User=$USER/" -e "s#/home/pi#$HOME#g" tools/kidprint.service \
 sudo systemctl daemon-reload && sudo systemctl enable --now kidprint
 ```
 
-For a Pi ribbon camera such as the **Camera Module 3**, set `camera.kind: rpicam`. KidPrint runs `rpicam-vid` (part of Raspberry Pi OS, including Lite) in the background and uses its newest frame. Only one program can use the camera at a time, so stop KidPrint before testing with `rpicam-still`. Use `camera.rpicam_args` to fix the focus (for example `--autofocus-mode manual --lens-position 3`), because autofocus hunting can look like change on the bed. For a USB webcam, use `camera.kind: opencv`. Any MJPEG or snapshot server works with `camera.kind: http`.
+For a Pi ribbon camera such as the **Camera Module 3**, set `camera.kind: rpicam`. KidPrint runs `rpicam-vid` (part of Raspberry Pi OS, including Lite) in the background and uses its newest frame. Only one program can use the camera at a time, so stop KidPrint before testing with `rpicam-still`. Keep `--mode 2304:1296` in `camera.rpicam_args`: without it the Camera Module 3 crops a 1280x720 picture to the middle two thirds of its view. Also fix the focus there (for example `--autofocus-mode manual --lens-position 4.3`), because autofocus hunting can look like change on the bed. For a USB webcam, use `camera.kind: opencv`. Any MJPEG or snapshot server works with `camera.kind: http`.
 
 ### 5. Calibrate the camera
 Open `http://<pi>:8000/parent` and enter the PIN, then:
@@ -181,5 +188,6 @@ kidprint/
   mockprinter.py  fake PrusaLink for development
 web/              tablet UI (index.html, app.js, style.css) + parent.html
 tools/            park.gcode, make_dev_assets.py, kidprint.service
+hardware/         printable Pi + camera stand (OpenSCAD source and STLs)
 tests/
 ```
